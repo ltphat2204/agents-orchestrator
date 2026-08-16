@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 type StageId = "lead" | "marketing" | "communication" | "design" | "governance" | "synthesis";
 type StageStatus = "pending" | "running" | "complete" | "failed";
 type GovernanceDecision = "approved" | "needs_revision" | "rejected";
+type HumanDecision = "pending" | "approved" | "revision_requested";
 
 type TraceStage = {
   id: StageId;
@@ -50,6 +51,12 @@ const governanceDecisionLabels: Record<GovernanceDecision, string> = {
   rejected: "Governance rejected",
 };
 
+const humanDecisionLabels: Record<HumanDecision, string> = {
+  pending: "Pending human approval",
+  approved: "Approved by human",
+  revision_requested: "Revision requested",
+};
+
 const sampleRequirement = "Launch a privacy-first productivity product for small creative teams.";
 
 function createTrace(): TraceStage[] {
@@ -87,6 +94,8 @@ export function Chat() {
   const [trace, setTrace] = useState<TraceStage[]>([]);
   const [error, setError] = useState("");
   const [running, setRunning] = useState(false);
+  const [humanDecision, setHumanDecision] = useState<HumanDecision>("pending");
+  const [revisionNote, setRevisionNote] = useState("");
 
   function applyEvent(event: StageEvent) {
     setTrace((currentTrace) =>
@@ -111,6 +120,8 @@ export function Chat() {
     setTrace(createTrace());
     setRequirement(nextRequirement);
     setInput("");
+    setHumanDecision("pending");
+    setRevisionNote("");
     setRunning(true);
 
     try {
@@ -155,6 +166,19 @@ export function Chat() {
   }
 
   const finalSummary = trace.find((stage) => stage.id === "synthesis")?.output;
+  const governanceDecision = trace.find((stage) => stage.id === "governance")?.governanceDecision;
+  const canApprove = Boolean(finalSummary && !running && governanceDecision === "approved" && humanDecision !== "revision_requested");
+
+  function approveFinal() {
+    if (canApprove) setHumanDecision("approved");
+  }
+
+  function requestRevision() {
+    if (finalSummary && !running) {
+      setHumanDecision("revision_requested");
+      setRevisionNote("Human review requested changes to the executive summary.");
+    }
+  }
 
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-5xl flex-col px-4 py-8 sm:px-6 lg:py-12">
@@ -231,7 +255,7 @@ export function Chat() {
                 ))}
               </div>
 
-              {finalSummary && <section className="rounded-xl border-2 border-[var(--primary)] bg-[var(--muted)] p-5 text-sm leading-6" aria-labelledby="final-summary"><p id="final-summary" className="mb-2 text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Final summary</p><MarkdownContent content={finalSummary} /></section>}
+              {finalSummary && <section className="rounded-xl border-2 border-[var(--primary)] bg-[var(--muted)] p-5 text-sm leading-6" aria-labelledby="final-summary"><p id="final-summary" className="mb-2 text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Executive summary deck</p><MarkdownContent content={finalSummary} /><div className="mt-5 border-t border-[var(--border)] pt-4"><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Human decision</p><p className={`mt-1 font-medium ${humanDecision === "approved" ? "text-green-700" : humanDecision === "revision_requested" ? "text-amber-700" : ""}`}>{humanDecisionLabels[humanDecision]}</p></div><div className="flex gap-2"><Button type="button" variant="outline" disabled={running} onClick={requestRevision}>Request revision</Button><Button type="button" disabled={!canApprove || humanDecision === "approved"} onClick={approveFinal}>Approve</Button></div></div>{governanceDecision !== "approved" && <p className="mt-3 text-xs text-amber-700">Governance must approve the work before human approval is available.</p>}{revisionNote && <p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-800" role="status">{revisionNote}</p>}</div></section>}
             </>
           )}
         </div>
