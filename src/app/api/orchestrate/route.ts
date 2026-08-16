@@ -130,7 +130,7 @@ export async function POST(request: Request) {
 
         await runStage(
           "synthesis",
-          `Synthesize an executive-ready result from the master brief, validated specialist outputs, and governance decision. Preserve useful caveats and make next actions clear. Governance decision is ${governanceDecision}; if it is not APPROVED, the synthesis must say REVISION REQUIRED and must not describe the work as approved.\n\nMaster brief:\n${masterBrief}\n\nMarketing:\n${specialistOutputs.marketing}\n\nCommunication:\n${specialistOutputs.communication}\n\nDesign:\n${specialistOutputs.design}\n\nGovernance:\n${governance}`,
+          `Synthesize a compact executive summary deck. Return exactly these headings:\n\n# Decision\n# Rationale\n# Specialist recommendations\n## Marketing\n## Communication\n## Design\n# Risks\n# Governance notes\n# Next actions\n\nPreserve caveats and make actions concrete. Governance decision is ${governanceDecision}; if it is not APPROVED, the Decision section must say REVISION REQUIRED and must not describe the work as approved.\n\nMaster brief:\n${masterBrief}\n\nMarketing:\n${specialistOutputs.marketing}\n\nCommunication:\n${specialistOutputs.communication}\n\nDesign:\n${specialistOutputs.design}\n\nGovernance:\n${governance}`,
           emit,
         );
       } catch {

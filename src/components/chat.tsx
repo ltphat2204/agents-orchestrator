@@ -34,7 +34,7 @@ const stageDefinitions: Array<Omit<TraceStage, "status" | "prompt" | "output" | 
   { id: "communication", name: "Communication", responsibility: "Shape the verbal identity, story, and key messages.", context: "Master brief + communication slice only", deliverables: "Key messages, copy, content audit" },
   { id: "design", name: "Design", responsibility: "Set visual direction and touchpoint rules.", context: "Master brief + design slice only", deliverables: "Visual brief, master layout, look, touchpoint rules" },
   { id: "governance", name: "Governance", responsibility: "Check evidence, claims, policy, and category boundaries.", context: "Master brief + all specialist outputs" },
-  { id: "synthesis", name: "Synthesis", responsibility: "Turn validated work into an executive summary.", context: "Validated outputs + governance decision" },
+  { id: "synthesis", name: "Synthesis", responsibility: "Turn validated work into an executive summary deck.", context: "Validated outputs + governance decision" },
 ];
 
 const statusLabels: Record<StageStatus, string> = {
