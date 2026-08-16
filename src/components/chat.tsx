@@ -39,6 +39,8 @@ const statusLabels: Record<StageStatus, string> = {
   failed: "Failed",
 };
 
+const sampleRequirement = "Launch a privacy-first productivity product for small creative teams.";
+
 function createTrace(): TraceStage[] {
   return stageDefinitions.map((stage) => ({
     ...stage,
@@ -53,6 +55,7 @@ export function Chat() {
   const [requirement, setRequirement] = useState("");
   const [trace, setTrace] = useState<TraceStage[]>([]);
   const [error, setError] = useState("");
+  const [running, setRunning] = useState(false);
 
   function applyEvent(event: StageEvent) {
     setTrace((currentTrace) =>
@@ -71,15 +74,12 @@ export function Chat() {
     );
   }
 
-  async function submitRequirement(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const nextRequirement = input.trim();
-    if (!nextRequirement) return;
-
-    setRequirement(nextRequirement);
-    setInput("");
+  async function runRequirement(nextRequirement: string) {
     setError("");
     setTrace(createTrace());
+    setRequirement(nextRequirement);
+    setInput("");
+    setRunning(true);
 
     try {
       const response = await fetch("/api/orchestrate", {
@@ -111,8 +111,18 @@ export function Chat() {
       if (buffer.trim()) applyEvent(JSON.parse(buffer) as StageEvent);
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : "The orchestration failed.");
+    } finally {
+      setRunning(false);
     }
   }
+
+  function submitRequirement(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const nextRequirement = input.trim();
+    if (nextRequirement && !running) void runRequirement(nextRequirement);
+  }
+
+  const finalSummary = trace.find((stage) => stage.id === "synthesis")?.output;
 
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-5xl flex-col px-4 py-8 sm:px-6 lg:py-12">
@@ -140,7 +150,10 @@ export function Chat() {
               rows={2}
               className="min-h-12 flex-1 resize-none rounded-xl border border-[var(--border)] bg-white px-4 py-3 text-sm outline-none transition focus:border-[var(--accent-foreground)] focus:ring-2 focus:ring-blue-100"
             />
-            <Button type="submit" disabled={!input.trim()} className="self-end sm:self-center">Run orchestration</Button>
+            <div className="flex gap-2 self-end sm:self-center">
+              <Button type="button" variant="outline" disabled={running} onClick={() => void runRequirement(sampleRequirement)}>Run sample</Button>
+              <Button type="submit" disabled={!input.trim() || running}>Run orchestration</Button>
+            </div>
           </div>
           <p className="mt-2 text-xs text-[var(--muted-foreground)]">Press Enter to run. Shift+Enter for a new line.</p>
         </form>
@@ -159,8 +172,8 @@ export function Chat() {
 
               <div className="space-y-3">
                 {trace.map((stage, index) => (
-                  <article key={stage.id} className="rounded-xl border border-[var(--border)] p-4 sm:p-5">
-                    <div className="flex flex-wrap items-start justify-between gap-3">
+                  <details key={stage.id} className="group rounded-xl border border-[var(--border)] p-4 sm:p-5">
+                    <summary className="flex cursor-pointer list-none flex-wrap items-start justify-between gap-3">
                       <div className="flex items-start gap-3">
                         <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-[var(--primary)] text-xs font-semibold text-[var(--primary-foreground)]">{index + 1}</span>
                         <div>
@@ -168,18 +181,23 @@ export function Chat() {
                           <p className="mt-1 text-sm text-[var(--muted-foreground)]">{stage.responsibility}</p>
                         </div>
                       </div>
-                      <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${stage.status === "complete" ? "bg-green-100 text-green-700" : stage.status === "failed" ? "bg-red-100 text-red-700" : stage.status === "running" ? "bg-blue-100 text-blue-700" : "bg-[var(--muted)] text-[var(--muted-foreground)]"}`}>{statusLabels[stage.status]}</span>
-                    </div>
+                      <div className="flex items-center gap-2">
+                        {stage.durationMs !== undefined && <span className="text-xs text-[var(--muted-foreground)]">{stage.durationMs} ms</span>}
+                        <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${stage.status === "complete" ? "bg-green-100 text-green-700" : stage.status === "failed" ? "bg-red-100 text-red-700" : stage.status === "running" ? "bg-blue-100 text-blue-700" : "bg-[var(--muted)] text-[var(--muted-foreground)]"}`}>{statusLabels[stage.status]}</span>
+                      </div>
+                    </summary>
 
                     <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
                       <div className="rounded-lg bg-[var(--muted)] p-3"><dt className="mb-1 text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Prompt</dt><dd className="whitespace-pre-wrap leading-6">{stage.prompt || "Waiting for the previous stage."}</dd></div>
                       <div className="rounded-lg bg-[var(--muted)] p-3"><dt className="mb-1 text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Context slice</dt><dd className="leading-6">{stage.context}</dd></div>
                     </dl>
 
-                    {(stage.output || stage.error) && <div className="mt-3 rounded-lg border border-[var(--border)] p-3"><p className="mb-1 text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Output</p><p className="whitespace-pre-wrap text-sm leading-6">{stage.output || stage.error}</p></div>}
-                  </article>
+                    {(stage.output || stage.error) && <div className="mt-3 rounded-lg border border-[var(--border)] p-3"><p className="mb-1 text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">{stage.error ? "Error" : "Output"}</p><p className="whitespace-pre-wrap text-sm leading-6">{stage.output || stage.error}</p></div>}
+                  </details>
                 ))}
               </div>
+
+              {finalSummary && <section className="rounded-xl border-2 border-[var(--primary)] bg-[var(--muted)] p-5" aria-labelledby="final-summary"><p id="final-summary" className="mb-2 text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Final summary</p><p className="whitespace-pre-wrap text-sm leading-6">{finalSummary}</p></section>}
             </>
           )}
         </div>

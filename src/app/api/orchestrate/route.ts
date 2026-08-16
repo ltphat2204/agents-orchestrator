@@ -44,6 +44,7 @@ async function runStage(
       model,
       system: "You are one stage in a sequential multi-agent orchestration demo. Be specific, concise, and label assumptions.",
       prompt,
+      abortSignal: AbortSignal.timeout(30_000),
     });
     const output = result.text.trim();
     emit({ stage, status: "complete", prompt, output, durationMs: Date.now() - startedAt });
