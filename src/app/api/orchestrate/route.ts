@@ -22,9 +22,18 @@ type StageEvent = {
 };
 
 const specialistSlices = {
-  marketing: "Audience, value proposition, market positioning, and competitive framing.",
-  communication: "Verbal identity, voice, story, key messages, and content direction.",
-  design: "Visual direction, layout principles, and priority touchpoints.",
+  marketing: {
+    context: "Audience, value proposition, market positioning, and competitive framing.",
+    contract: "# Campaign brief\n# CEP\n# Three forces",
+  },
+  communication: {
+    context: "Verbal identity, voice, story, key messages, and content direction.",
+    contract: "# Key messages\n# Copy\n# Content audit",
+  },
+  design: {
+    context: "Visual direction, layout principles, and priority touchpoints.",
+    contract: "# Visual brief\n# Master layout\n# Look\n# Touchpoint rules",
+  },
 } as const;
 
 function encodeEvent(event: StageEvent) {
@@ -95,7 +104,7 @@ export async function POST(request: Request) {
         for (const stage of ["marketing", "communication", "design"] as const) {
           specialistOutputs[stage] = await runStage(
             stage,
-            `Use the master brief and only your assigned context slice below. Do not solve the other specialists' work.\n\nMaster brief:\n${masterBrief}\n\nAssigned context slice:\n${specialistSlices[stage]}`,
+            `Use only the master brief and your assigned context slice. Do not solve the other specialists' work or delegate work. Return exactly these headings:\n${specialistSlices[stage].contract}\n\nMaster brief:\n${masterBrief}\n\nAssigned context slice:\n${specialistSlices[stage].context}`,
             emit,
           );
         }

@@ -13,6 +13,7 @@ type TraceStage = {
   name: string;
   responsibility: string;
   context: string;
+  deliverables?: string;
   status: StageStatus;
   prompt: string;
   output: string;
@@ -27,9 +28,9 @@ type StageEvent = Omit<TraceStage, "id" | "name" | "responsibility" | "context" 
 
 const stageDefinitions: Array<Omit<TraceStage, "status" | "prompt" | "output" | "durationSeconds" | "error">> = [
   { id: "lead", name: "Lead", responsibility: "Assess brand fit, form the master brief, and delegate contracts.", context: "User requirement + brand direction" },
-  { id: "marketing", name: "Marketing", responsibility: "Define audience, value, and market positioning.", context: "Master brief + marketing slice only" },
-  { id: "communication", name: "Communication", responsibility: "Shape the verbal identity, story, and key messages.", context: "Master brief + communication slice only" },
-  { id: "design", name: "Design", responsibility: "Set visual direction and touchpoint rules.", context: "Master brief + design slice only" },
+  { id: "marketing", name: "Marketing", responsibility: "Define audience, value, and market positioning.", context: "Master brief + marketing slice only", deliverables: "Campaign brief, CEP, three forces" },
+  { id: "communication", name: "Communication", responsibility: "Shape the verbal identity, story, and key messages.", context: "Master brief + communication slice only", deliverables: "Key messages, copy, content audit" },
+  { id: "design", name: "Design", responsibility: "Set visual direction and touchpoint rules.", context: "Master brief + design slice only", deliverables: "Visual brief, master layout, look, touchpoint rules" },
   { id: "governance", name: "Governance", responsibility: "Check evidence, claims, policy, and category boundaries.", context: "Master brief + all specialist outputs" },
   { id: "synthesis", name: "Synthesis", responsibility: "Turn validated work into an executive summary.", context: "Validated outputs + governance decision" },
 ];
@@ -212,6 +213,7 @@ export function Chat() {
                     <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
                       <div className="rounded-lg bg-[var(--muted)] p-3"><dt className="mb-1 text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Prompt</dt><dd className="text-sm leading-6"><MarkdownContent content={stage.prompt || "Waiting for the previous stage."} /></dd></div>
                       <div className="rounded-lg bg-[var(--muted)] p-3"><dt className="mb-1 text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Context slice</dt><dd className="leading-6">{stage.context}</dd></div>
+                      {stage.deliverables && <div className="rounded-lg bg-[var(--muted)] p-3"><dt className="mb-1 text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Required deliverables</dt><dd className="leading-6">{stage.deliverables}</dd></div>}
                     </dl>
 
                     {(stage.output || stage.error || stage.status === "running") && <div className="mt-3 rounded-lg border border-[var(--border)] p-3 text-sm leading-6"><p className="mb-1 text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">{stage.error ? "Error" : stage.status === "running" ? "Live response" : "Output"}</p><MarkdownContent content={stage.output || stage.error || "Generating response…"} /></div>}
