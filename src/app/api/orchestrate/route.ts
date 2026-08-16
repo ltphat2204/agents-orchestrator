@@ -1,0 +1,117 @@
+import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
+import { generateText } from "ai";
+
+const router = createOpenAICompatible({
+  name: "9router",
+  apiKey: process.env.NINE_ROUTER_API_KEY,
+  baseURL: process.env.NINE_ROUTER_BASE_URL ?? "http://localhost:20128/v1",
+});
+
+const model = router.chatModel(process.env.NINE_ROUTER_MODEL ?? "oc/deepseek-v4-flash-free");
+
+type StageId = "lead" | "marketing" | "communication" | "design" | "governance" | "synthesis";
+type StageStatus = "started" | "complete" | "failed";
+
+type StageEvent = {
+  stage: StageId;
+  status: StageStatus;
+  prompt: string;
+  output?: string;
+  durationMs?: number;
+  error?: string;
+};
+
+const specialistSlices = {
+  marketing: "Audience, value proposition, market positioning, and competitive framing.",
+  communication: "Verbal identity, voice, story, key messages, and content direction.",
+  design: "Visual direction, layout principles, and priority touchpoints.",
+} as const;
+
+function encodeEvent(event: StageEvent) {
+  return new TextEncoder().encode(`${JSON.stringify(event)}\n`);
+}
+
+async function runStage(
+  stage: StageId,
+  prompt: string,
+  emit: (event: StageEvent) => void,
+) {
+  const startedAt = Date.now();
+  emit({ stage, status: "started", prompt });
+
+  try {
+    const result = await generateText({
+      model,
+      system: "You are one stage in a sequential multi-agent orchestration demo. Be specific, concise, and label assumptions.",
+      prompt,
+    });
+    const output = result.text.trim();
+    emit({ stage, status: "complete", prompt, output, durationMs: Date.now() - startedAt });
+    return output;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "The agent failed unexpectedly.";
+    emit({ stage, status: "failed", prompt, error: message, durationMs: Date.now() - startedAt });
+    throw error;
+  }
+}
+
+export async function POST(request: Request) {
+  let body: { requirement?: unknown };
+
+  try {
+    body = (await request.json()) as { requirement?: unknown };
+  } catch {
+    return Response.json({ error: "Request body must be valid JSON." }, { status: 400 });
+  }
+
+  const requirement = typeof body.requirement === "string" ? body.requirement.trim() : "";
+  if (!requirement) {
+    return Response.json({ error: "requirement must be a non-empty string" }, { status: 400 });
+  }
+
+  const stream = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      const emit = (event: StageEvent) => controller.enqueue(encodeEvent(event));
+
+      try {
+        const masterBrief = await runStage(
+          "lead",
+          `Create a master brief for this requirement. State the objective, audience, constraints, success criteria, and the decisions each specialist must make.\n\nRequirement:\n${requirement}`,
+          emit,
+        );
+
+        const specialistOutputs = {} as Record<keyof typeof specialistSlices, string>;
+        for (const stage of ["marketing", "communication", "design"] as const) {
+          specialistOutputs[stage] = await runStage(
+            stage,
+            `Use the master brief and only your assigned context slice below. Do not solve the other specialists' work.\n\nMaster brief:\n${masterBrief}\n\nAssigned context slice:\n${specialistSlices[stage]}`,
+            emit,
+          );
+        }
+
+        const governance = await runStage(
+          "governance",
+          `Validate the master brief and all specialist outputs for unsupported claims, missing evidence, policy risks, and category boundaries. Return an approval decision and concise revision notes.\n\nMaster brief:\n${masterBrief}\n\nMarketing:\n${specialistOutputs.marketing}\n\nCommunication:\n${specialistOutputs.communication}\n\nDesign:\n${specialistOutputs.design}`,
+          emit,
+        );
+
+        await runStage(
+          "synthesis",
+          `Synthesize an executive-ready result from the master brief, validated specialist outputs, and governance decision. Preserve useful caveats and make next actions clear.\n\nMaster brief:\n${masterBrief}\n\nMarketing:\n${specialistOutputs.marketing}\n\nCommunication:\n${specialistOutputs.communication}\n\nDesign:\n${specialistOutputs.design}\n\nGovernance:\n${governance}`,
+          emit,
+        );
+      } catch {
+        // The failed stage has already been sent to the client.
+      } finally {
+        controller.close();
+      }
+    },
+  });
+
+  return new Response(stream, {
+    headers: {
+      "Cache-Control": "no-cache, no-transform",
+      "Content-Type": "application/x-ndjson; charset=utf-8",
+    },
+  });
+}

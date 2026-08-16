@@ -1,6 +1,6 @@
 # Agents Orchestrator
 
-A Next.js demo that renders a trace-first, six-stage orchestration workflow. The existing server-side 9Router chat route is ready for the live model connection in M2.
+A Next.js demo that renders a trace-first, six-stage orchestration workflow through a server-side 9Router connection.
 
 ## Run locally
 
@@ -13,7 +13,7 @@ bun run dev
 
 Open [http://localhost:3000](http://localhost:3000).
 
-Submit a requirement to render the fixed Lead → Marketing → Communication → Design → Governance → Synthesis trace. Live 9Router calls are reserved for M2.
+Submit a requirement to run the Lead → Marketing → Communication → Design → Governance → Synthesis workflow. The browser receives streamed stage events; the 9Router credentials stay on the server.
 
 ## Checks
 
@@ -26,6 +26,6 @@ bun run build
 
 - `src/app/page.tsx` — chat entry point
 - `src/components/chat.tsx` — streaming chat UI
-- `src/app/api/chat/route.ts` — server-only 9Router connection
+- `src/app/api/orchestrate/route.ts` — server-only sequential orchestration
 - `src/components/ui/button.tsx` — shadcn/ui Button
 - `docs/` — orchestration product and MVP specifications
