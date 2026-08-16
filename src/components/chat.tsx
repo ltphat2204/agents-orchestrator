@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 
 type StageId = "lead" | "marketing" | "communication" | "design" | "governance" | "synthesis";
 type StageStatus = "pending" | "running" | "complete" | "failed";
+type GovernanceDecision = "approved" | "needs_revision" | "rejected";
 
 type TraceStage = {
   id: StageId;
@@ -19,6 +20,7 @@ type TraceStage = {
   output: string;
   durationSeconds?: number;
   error?: string;
+  governanceDecision?: GovernanceDecision;
 };
 
 type StageEvent = Omit<TraceStage, "id" | "name" | "responsibility" | "context" | "status"> & {
@@ -40,6 +42,12 @@ const statusLabels: Record<StageStatus, string> = {
   running: "Running",
   complete: "Complete",
   failed: "Failed",
+};
+
+const governanceDecisionLabels: Record<GovernanceDecision, string> = {
+  approved: "Governance approved",
+  needs_revision: "Revision required",
+  rejected: "Governance rejected",
 };
 
 const sampleRequirement = "Launch a privacy-first productivity product for small creative teams.";
@@ -92,6 +100,7 @@ export function Chat() {
               output: event.output ?? stage.output,
               durationSeconds: event.durationSeconds,
               error: event.error,
+              governanceDecision: event.governanceDecision ?? stage.governanceDecision,
             },
       ),
     );
@@ -217,6 +226,7 @@ export function Chat() {
                     </dl>
 
                     {(stage.output || stage.error || stage.status === "running") && <div className="mt-3 rounded-lg border border-[var(--border)] p-3 text-sm leading-6"><p className="mb-1 text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">{stage.error ? "Error" : stage.status === "running" ? "Live response" : "Output"}</p><MarkdownContent content={stage.output || stage.error || "Generating response…"} /></div>}
+                    {stage.governanceDecision && <p className={`mt-3 rounded-lg p-3 text-sm font-medium ${stage.governanceDecision === "approved" ? "bg-green-50 text-green-700" : "bg-amber-50 text-amber-700"}`}>{governanceDecisionLabels[stage.governanceDecision]}. Synthesis cannot be approved until this gate passes.</p>}
                   </details>
                 ))}
               </div>

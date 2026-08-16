@@ -11,6 +11,7 @@ const model = router.chatModel(process.env.NINE_ROUTER_MODEL ?? "oc/deepseek-v4-
 
 type StageId = "lead" | "marketing" | "communication" | "design" | "governance" | "synthesis";
 type StageStatus = "started" | "streaming" | "complete" | "failed";
+type GovernanceDecision = "approved" | "needs_revision" | "rejected";
 
 type StageEvent = {
   stage: StageId;
@@ -19,6 +20,7 @@ type StageEvent = {
   output?: string;
   durationSeconds?: number;
   error?: string;
+  governanceDecision?: GovernanceDecision;
 };
 
 const specialistSlices = {
@@ -36,6 +38,13 @@ const specialistSlices = {
   },
 } as const;
 
+function parseGovernanceDecision(output: string): GovernanceDecision {
+  const decision = output.match(/decision\s*:\s*(approved|needs[_ -]revision|rejected)/i)?.[1].toLowerCase();
+  if (decision === "approved") return "approved";
+  if (decision === "rejected") return "rejected";
+  return "needs_revision";
+}
+
 function encodeEvent(event: StageEvent) {
   return new TextEncoder().encode(`${JSON.stringify(event)}\n`);
 }
@@ -48,6 +57,7 @@ async function runStage(
   stage: StageId,
   prompt: string,
   emit: (event: StageEvent) => void,
+  completeData?: (output: string) => Partial<StageEvent>,
 ) {
   const startedAt = Date.now();
   let output = "";
@@ -66,7 +76,7 @@ async function runStage(
     }
 
     const finalOutput = output.trim();
-    emit({ stage, status: "complete", prompt: "", output: finalOutput, durationSeconds: elapsedSeconds(startedAt) });
+    emit({ stage, status: "complete", prompt: "", output: finalOutput, durationSeconds: elapsedSeconds(startedAt), ...completeData?.(finalOutput) });
     return finalOutput;
   } catch (error) {
     const message = error instanceof Error ? error.message : "The agent failed unexpectedly.";
@@ -111,13 +121,16 @@ export async function POST(request: Request) {
 
         const governance = await runStage(
           "governance",
-          `Validate the master brief and all specialist outputs for unsupported claims, missing evidence, policy risks, and category boundaries. Return an approval decision and concise revision notes.\n\nMaster brief:\n${masterBrief}\n\nMarketing:\n${specialistOutputs.marketing}\n\nCommunication:\n${specialistOutputs.communication}\n\nDesign:\n${specialistOutputs.design}`,
+          `Validate the master brief and all specialist outputs. Return exactly these headings:\n\n# Governance decision\nDecision: APPROVED, NEEDS_REVISION, or REJECTED\n\n# Fact-vs-Claim tagging\nTag material statements as FACT, CLAIM, or ASSUMPTION.\n\n# Proof-system checks\nList evidence required for each material claim.\n\n# Language policy\nList language that must be kept, softened, or removed.\n\n# Category codes\nList applicable category codes or NONE.\n\n# Touchpoint types\nList affected touchpoints or NONE.\n\n# Revision notes\nList required changes or NONE. Any unsupported claim, missing proof, policy risk, or category boundary issue requires NEEDS_REVISION or REJECTED.\n\nMaster brief:\n${masterBrief}\n\nMarketing:\n${specialistOutputs.marketing}\n\nCommunication:\n${specialistOutputs.communication}\n\nDesign:\n${specialistOutputs.design}`,
           emit,
+          (output) => ({ governanceDecision: parseGovernanceDecision(output) }),
         );
+
+        const governanceDecision = parseGovernanceDecision(governance);
 
         await runStage(
           "synthesis",
-          `Synthesize an executive-ready result from the master brief, validated specialist outputs, and governance decision. Preserve useful caveats and make next actions clear.\n\nMaster brief:\n${masterBrief}\n\nMarketing:\n${specialistOutputs.marketing}\n\nCommunication:\n${specialistOutputs.communication}\n\nDesign:\n${specialistOutputs.design}\n\nGovernance:\n${governance}`,
+          `Synthesize an executive-ready result from the master brief, validated specialist outputs, and governance decision. Preserve useful caveats and make next actions clear. Governance decision is ${governanceDecision}; if it is not APPROVED, the synthesis must say REVISION REQUIRED and must not describe the work as approved.\n\nMaster brief:\n${masterBrief}\n\nMarketing:\n${specialistOutputs.marketing}\n\nCommunication:\n${specialistOutputs.communication}\n\nDesign:\n${specialistOutputs.design}\n\nGovernance:\n${governance}`,
           emit,
         );
       } catch {
