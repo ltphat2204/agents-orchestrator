@@ -7,8 +7,8 @@ A Next.js demo that renders a trace-first, six-stage orchestration workflow. The
 1. Install and start the app:
 
 ```bash
-npm install
-npm run dev
+bun install
+bun run dev
 ```
 
 Open [http://localhost:3000](http://localhost:3000).
@@ -18,8 +18,8 @@ Submit a requirement to render the fixed Lead → Marketing → Communication �
 ## Checks
 
 ```bash
-npm run lint
-npm run build
+bun run lint
+bun run build
 ```
 
 ## Project structure
