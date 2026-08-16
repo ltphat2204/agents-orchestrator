@@ -1,12 +1,10 @@
 # Agents Orchestrator
 
-A Next.js chat foundation connected to a local 9Router OpenAI-compatible endpoint. The multi-agent orchestration flow can be added on top of the existing server-side chat route.
+A Next.js demo that renders a trace-first, six-stage orchestration workflow. The existing server-side 9Router chat route is ready for the live model connection in M2.
 
 ## Run locally
 
-1. Start 9Router at `http://localhost:20128/v1`.
-2. Copy `.env.example` to `.env.local` and set `NINE_ROUTER_API_KEY`.
-3. Install and start the app:
+1. Install and start the app:
 
 ```bash
 npm install
@@ -15,7 +13,7 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000).
 
-The browser talks to `POST /api/chat`; the 9Router URL, model, and API key stay server-side. The current model defaults to `oc/deepseek-v4-flash-free`.
+Submit a requirement to render the fixed Lead → Marketing → Communication → Design → Governance → Synthesis trace. Live 9Router calls are reserved for M2.
 
 ## Checks
 
