@@ -20,6 +20,8 @@ The demo will call a local 9Router instance through its OpenAI-compatible endpoi
 ## Documentation
 
 - [Product brief](docs/product-brief.md)
+- [MVP milestones](docs/mvp-milestones.md)
+- [System specification](docs/system-spec.md)
 - [Open questions](docs/open-questions.md)
 
 ## Next step
