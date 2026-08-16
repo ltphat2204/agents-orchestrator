@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
+import { useChat } from "@ai-sdk/react";
+import { DefaultChatTransport } from "ai";
 import { Button } from "@/components/ui/button";
 
 type StageStatus = "pending" | "running" | "complete";
@@ -59,6 +61,8 @@ const stageDefinitions = [
   },
 ] as const;
 
+const chatTransport = new DefaultChatTransport({ api: "/api/chat" });
+
 function createTrace(requirement: string): TraceStage[] {
   return stageDefinitions.map((stage, index) => ({
     id: stage.id,
@@ -80,45 +84,25 @@ export function Chat() {
   const [input, setInput] = useState("");
   const [requirement, setRequirement] = useState("");
   const [trace, setTrace] = useState<TraceStage[]>([]);
-  const timerRef = useRef<number | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (timerRef.current !== null) window.clearInterval(timerRef.current);
-    };
-  }, []);
+  const { messages, sendMessage, status, error } = useChat({ transport: chatTransport });
 
   function submitRequirement(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const nextRequirement = input.trim();
     if (!nextRequirement) return;
 
-    if (timerRef.current !== null) window.clearInterval(timerRef.current);
     setRequirement(nextRequirement);
     setInput("");
     setTrace(createTrace(nextRequirement));
-
-    let currentStage = 0;
-    timerRef.current = window.setInterval(() => {
-      currentStage += 1;
-      setTrace((currentTrace) =>
-        currentTrace.map((stage, index) => ({
-          ...stage,
-          status:
-            index < currentStage
-              ? "complete"
-              : index === currentStage
-                ? "running"
-                : "pending",
-        })),
-      );
-
-      if (currentStage >= stageDefinitions.length) {
-        if (timerRef.current !== null) window.clearInterval(timerRef.current);
-        timerRef.current = null;
-      }
-    }, 550);
+    void sendMessage({ text: nextRequirement });
   }
+
+  const leadResponse = messages
+    .filter((message) => message.role === "assistant")
+    .at(-1)
+    ?.parts.filter((part) => part.type === "text")
+    .map((part) => part.text)
+    .join("");
 
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-5xl flex-col px-4 py-8 sm:px-6 lg:py-12">
@@ -171,10 +155,31 @@ export function Chat() {
                 <p className="text-sm leading-6">{requirement}</p>
               </div>
 
+              {(leadResponse || status === "streaming" || error) && (
+                <div className="rounded-xl border border-[var(--border)] p-4">
+                  <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
+                    Lead response
+                  </p>
+                  <p className="whitespace-pre-wrap text-sm leading-6">
+                    {leadResponse || (error ? error.message : "Lead agent is thinking…")}
+                  </p>
+                </div>
+              )}
+
               <div className="space-y-3">
-                {trace.map((stage, index) => (
-                  <article key={stage.id} className="rounded-xl border border-[var(--border)] p-4 sm:p-5">
-                    <div className="flex flex-wrap items-start justify-between gap-3">
+                {trace.map((stage, index) => {
+                  const visibleStatus: StageStatus =
+                    stage.id === "lead"
+                      ? status === "ready" && messages.length > 1
+                        ? "complete"
+                        : status === "error"
+                          ? "complete"
+                          : "running"
+                      : stage.status;
+
+                  return (
+                    <article key={stage.id} className="rounded-xl border border-[var(--border)] p-4 sm:p-5">
+                      <div className="flex flex-wrap items-start justify-between gap-3">
                       <div className="flex items-start gap-3">
                         <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-[var(--primary)] text-xs font-semibold text-[var(--primary-foreground)]">
                           {index + 1}
@@ -184,10 +189,10 @@ export function Chat() {
                           <p className="mt-1 text-sm text-[var(--muted-foreground)]">{stage.responsibility}</p>
                         </div>
                       </div>
-                      <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${stage.status === "complete" ? "bg-green-100 text-green-700" : stage.status === "running" ? "bg-blue-100 text-blue-700" : "bg-[var(--muted)] text-[var(--muted-foreground)]"}`}>
-                        {statusLabels[stage.status]}
+                      <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${visibleStatus === "complete" ? "bg-green-100 text-green-700" : visibleStatus === "running" ? "bg-blue-100 text-blue-700" : "bg-[var(--muted)] text-[var(--muted-foreground)]"}`}>
+                        {statusLabels[visibleStatus]}
                       </span>
-                    </div>
+                      </div>
 
                     <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
                       <div className="rounded-lg bg-[var(--muted)] p-3">
@@ -198,9 +203,10 @@ export function Chat() {
                         <dt className="mb-1 text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Context slice</dt>
                         <dd className="leading-6">{stage.context}</dd>
                       </div>
-                    </dl>
-                  </article>
-                ))}
+                      </dl>
+                    </article>
+                  );
+                })}
               </div>
             </>
           )}
