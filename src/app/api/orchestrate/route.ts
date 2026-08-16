@@ -87,7 +87,7 @@ export async function POST(request: Request) {
       try {
         const masterBrief = await runStage(
           "lead",
-          `Create a master brief for this requirement. State the objective, audience, constraints, success criteria, and the decisions each specialist must make.\n\nRequirement:\n${requirement}`,
+          `Assess brand fit before delegating work. Return exactly these headings:\n\n# Brand-fit decision\nState FIT, FIT WITH CONDITIONS, or NOT A FIT, with a one-sentence reason.\n\n# Master brief\n## Objective\n## Audience\n## Positioning\n## Constraints\n## Success criteria\n\n# Delegated task contracts\n## Marketing\nState the exact marketing question and required deliverables.\n## Communication\nState the exact communication question and required deliverables.\n## Design\nState the exact design question and required deliverables.\n\nRequirement:\n${requirement}`,
           emit,
         );
 

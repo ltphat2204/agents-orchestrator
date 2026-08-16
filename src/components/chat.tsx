@@ -26,7 +26,7 @@ type StageEvent = Omit<TraceStage, "id" | "name" | "responsibility" | "context" 
 };
 
 const stageDefinitions: Array<Omit<TraceStage, "status" | "prompt" | "output" | "durationSeconds" | "error">> = [
-  { id: "lead", name: "Lead", responsibility: "Clarify the request and form the master brief.", context: "User requirement" },
+  { id: "lead", name: "Lead", responsibility: "Assess brand fit, form the master brief, and delegate contracts.", context: "User requirement + brand direction" },
   { id: "marketing", name: "Marketing", responsibility: "Define audience, value, and market positioning.", context: "Master brief + marketing slice only" },
   { id: "communication", name: "Communication", responsibility: "Shape the verbal identity, story, and key messages.", context: "Master brief + communication slice only" },
   { id: "design", name: "Design", responsibility: "Set visual direction and touchpoint rules.", context: "Master brief + design slice only" },
