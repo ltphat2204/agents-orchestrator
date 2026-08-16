@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import { Button } from "@/components/ui/button";
 
 type StageId = "lead" | "marketing" | "communication" | "design" | "governance" | "synthesis";
@@ -48,6 +50,26 @@ function createTrace(): TraceStage[] {
     prompt: "",
     output: "",
   }));
+}
+
+function MarkdownContent({ content }: { content: string }) {
+  return (
+    <ReactMarkdown
+      remarkPlugins={[remarkGfm]}
+      components={{
+        h1: ({ children }) => <h3 className="mb-2 text-base font-semibold">{children}</h3>,
+        h2: ({ children }) => <h4 className="mb-2 text-sm font-semibold">{children}</h4>,
+        h3: ({ children }) => <h5 className="mb-1 text-sm font-semibold">{children}</h5>,
+        p: ({ children }) => <p className="mb-3 last:mb-0">{children}</p>,
+        ul: ({ children }) => <ul className="mb-3 list-disc space-y-1 pl-5 last:mb-0">{children}</ul>,
+        ol: ({ children }) => <ol className="mb-3 list-decimal space-y-1 pl-5 last:mb-0">{children}</ol>,
+        pre: ({ children }) => <pre className="mb-3 overflow-x-auto rounded-lg bg-black/5 p-3 last:mb-0">{children}</pre>,
+        code: ({ children, className, ...props }) => <code className={`${className ?? ""} rounded bg-black/5 px-1 py-0.5 font-mono text-[0.9em]`} {...props}>{children}</code>,
+      }}
+    >
+      {content}
+    </ReactMarkdown>
+  );
 }
 
 export function Chat() {
@@ -192,12 +214,12 @@ export function Chat() {
                       <div className="rounded-lg bg-[var(--muted)] p-3"><dt className="mb-1 text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Context slice</dt><dd className="leading-6">{stage.context}</dd></div>
                     </dl>
 
-                    {(stage.output || stage.error || stage.status === "running") && <div className="mt-3 rounded-lg border border-[var(--border)] p-3"><p className="mb-1 text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">{stage.error ? "Error" : stage.status === "running" ? "Live response" : "Output"}</p><p className="whitespace-pre-wrap text-sm leading-6">{stage.output || stage.error || "Generating response…"}</p></div>}
+                    {(stage.output || stage.error || stage.status === "running") && <div className="mt-3 rounded-lg border border-[var(--border)] p-3 text-sm leading-6"><p className="mb-1 text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">{stage.error ? "Error" : stage.status === "running" ? "Live response" : "Output"}</p><MarkdownContent content={stage.output || stage.error || "Generating response…"} /></div>}
                   </details>
                 ))}
               </div>
 
-              {finalSummary && <section className="rounded-xl border-2 border-[var(--primary)] bg-[var(--muted)] p-5" aria-labelledby="final-summary"><p id="final-summary" className="mb-2 text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Final summary</p><p className="whitespace-pre-wrap text-sm leading-6">{finalSummary}</p></section>}
+              {finalSummary && <section className="rounded-xl border-2 border-[var(--primary)] bg-[var(--muted)] p-5 text-sm leading-6" aria-labelledby="final-summary"><p id="final-summary" className="mb-2 text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Final summary</p><MarkdownContent content={finalSummary} /></section>}
             </>
           )}
         </div>
