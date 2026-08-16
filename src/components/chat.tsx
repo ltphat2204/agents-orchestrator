@@ -20,7 +20,7 @@ type TraceStage = {
 
 type StageEvent = Omit<TraceStage, "id" | "name" | "responsibility" | "context" | "status"> & {
   stage: StageId;
-  status: "started" | "complete" | "failed";
+  status: "started" | "streaming" | "complete" | "failed";
 };
 
 const stageDefinitions: Array<Omit<TraceStage, "status" | "prompt" | "output" | "durationMs" | "error">> = [
@@ -64,8 +64,8 @@ export function Chat() {
           ? stage
           : {
               ...stage,
-              status: event.status === "started" ? "running" : event.status,
-              prompt: event.prompt,
+              status: event.status === "started" || event.status === "streaming" ? "running" : event.status,
+              prompt: event.prompt || stage.prompt,
               output: event.output ?? stage.output,
               durationMs: event.durationMs,
               error: event.error,
@@ -172,7 +172,7 @@ export function Chat() {
 
               <div className="space-y-3">
                 {trace.map((stage, index) => (
-                  <details key={stage.id} className="group rounded-xl border border-[var(--border)] p-4 sm:p-5">
+                  <details key={stage.id} open={stage.status === "running" || stage.status === "failed"} className="group rounded-xl border border-[var(--border)] p-4 sm:p-5">
                     <summary className="flex cursor-pointer list-none flex-wrap items-start justify-between gap-3">
                       <div className="flex items-start gap-3">
                         <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-[var(--primary)] text-xs font-semibold text-[var(--primary-foreground)]">{index + 1}</span>
@@ -192,7 +192,7 @@ export function Chat() {
                       <div className="rounded-lg bg-[var(--muted)] p-3"><dt className="mb-1 text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Context slice</dt><dd className="leading-6">{stage.context}</dd></div>
                     </dl>
 
-                    {(stage.output || stage.error) && <div className="mt-3 rounded-lg border border-[var(--border)] p-3"><p className="mb-1 text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">{stage.error ? "Error" : "Output"}</p><p className="whitespace-pre-wrap text-sm leading-6">{stage.output || stage.error}</p></div>}
+                    {(stage.output || stage.error || stage.status === "running") && <div className="mt-3 rounded-lg border border-[var(--border)] p-3"><p className="mb-1 text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">{stage.error ? "Error" : stage.status === "running" ? "Live response" : "Output"}</p><p className="whitespace-pre-wrap text-sm leading-6">{stage.output || stage.error || "Generating response…"}</p></div>}
                   </details>
                 ))}
               </div>

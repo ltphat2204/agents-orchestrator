@@ -1,5 +1,5 @@
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
-import { generateText } from "ai";
+import { streamText } from "ai";
 
 const router = createOpenAICompatible({
   name: "9router",
@@ -10,7 +10,7 @@ const router = createOpenAICompatible({
 const model = router.chatModel(process.env.NINE_ROUTER_MODEL ?? "oc/deepseek-v4-flash-free");
 
 type StageId = "lead" | "marketing" | "communication" | "design" | "governance" | "synthesis";
-type StageStatus = "started" | "complete" | "failed";
+type StageStatus = "started" | "streaming" | "complete" | "failed";
 
 type StageEvent = {
   stage: StageId;
@@ -37,21 +37,27 @@ async function runStage(
   emit: (event: StageEvent) => void,
 ) {
   const startedAt = Date.now();
+  let output = "";
   emit({ stage, status: "started", prompt });
 
   try {
-    const result = await generateText({
+    const result = streamText({
       model,
       system: "You are one stage in a sequential multi-agent orchestration demo. Be specific, concise, and label assumptions.",
       prompt,
       abortSignal: AbortSignal.timeout(30_000),
     });
-    const output = result.text.trim();
-    emit({ stage, status: "complete", prompt, output, durationMs: Date.now() - startedAt });
-    return output;
+    for await (const delta of result.textStream) {
+      output += delta;
+      emit({ stage, status: "streaming", prompt: "", output });
+    }
+
+    const finalOutput = output.trim();
+    emit({ stage, status: "complete", prompt: "", output: finalOutput, durationMs: Date.now() - startedAt });
+    return finalOutput;
   } catch (error) {
     const message = error instanceof Error ? error.message : "The agent failed unexpectedly.";
-    emit({ stage, status: "failed", prompt, error: message, durationMs: Date.now() - startedAt });
+    emit({ stage, status: "failed", prompt: "", output, error: message, durationMs: Date.now() - startedAt });
     throw error;
   }
 }
