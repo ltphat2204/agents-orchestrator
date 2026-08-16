@@ -16,7 +16,7 @@ type TraceStage = {
   status: StageStatus;
   prompt: string;
   output: string;
-  durationMs?: number;
+  durationSeconds?: number;
   error?: string;
 };
 
@@ -25,7 +25,7 @@ type StageEvent = Omit<TraceStage, "id" | "name" | "responsibility" | "context" 
   status: "started" | "streaming" | "complete" | "failed";
 };
 
-const stageDefinitions: Array<Omit<TraceStage, "status" | "prompt" | "output" | "durationMs" | "error">> = [
+const stageDefinitions: Array<Omit<TraceStage, "status" | "prompt" | "output" | "durationSeconds" | "error">> = [
   { id: "lead", name: "Lead", responsibility: "Clarify the request and form the master brief.", context: "User requirement" },
   { id: "marketing", name: "Marketing", responsibility: "Define audience, value, and market positioning.", context: "Master brief + marketing slice only" },
   { id: "communication", name: "Communication", responsibility: "Shape the verbal identity, story, and key messages.", context: "Master brief + communication slice only" },
@@ -89,7 +89,7 @@ export function Chat() {
               status: event.status === "started" || event.status === "streaming" ? "running" : event.status,
               prompt: event.prompt || stage.prompt,
               output: event.output ?? stage.output,
-              durationMs: event.durationMs,
+              durationSeconds: event.durationSeconds,
               error: event.error,
             },
       ),
@@ -204,13 +204,13 @@ export function Chat() {
                         </div>
                       </div>
                       <div className="flex items-center gap-2">
-                        {stage.durationMs !== undefined && <span className="text-xs text-[var(--muted-foreground)]">{stage.durationMs} ms</span>}
+                        {stage.durationSeconds !== undefined && <span className="text-xs text-[var(--muted-foreground)]">{stage.durationSeconds} s</span>}
                         <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${stage.status === "complete" ? "bg-green-100 text-green-700" : stage.status === "failed" ? "bg-red-100 text-red-700" : stage.status === "running" ? "bg-blue-100 text-blue-700" : "bg-[var(--muted)] text-[var(--muted-foreground)]"}`}>{statusLabels[stage.status]}</span>
                       </div>
                     </summary>
 
                     <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
-                      <div className="rounded-lg bg-[var(--muted)] p-3"><dt className="mb-1 text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Prompt</dt><dd className="whitespace-pre-wrap leading-6">{stage.prompt || "Waiting for the previous stage."}</dd></div>
+                      <div className="rounded-lg bg-[var(--muted)] p-3"><dt className="mb-1 text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Prompt</dt><dd className="text-sm leading-6"><MarkdownContent content={stage.prompt || "Waiting for the previous stage."} /></dd></div>
                       <div className="rounded-lg bg-[var(--muted)] p-3"><dt className="mb-1 text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Context slice</dt><dd className="leading-6">{stage.context}</dd></div>
                     </dl>
 

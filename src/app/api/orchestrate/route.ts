@@ -17,7 +17,7 @@ type StageEvent = {
   status: StageStatus;
   prompt: string;
   output?: string;
-  durationMs?: number;
+  durationSeconds?: number;
   error?: string;
 };
 
@@ -29,6 +29,10 @@ const specialistSlices = {
 
 function encodeEvent(event: StageEvent) {
   return new TextEncoder().encode(`${JSON.stringify(event)}\n`);
+}
+
+function elapsedSeconds(startedAt: number) {
+  return Math.round((Date.now() - startedAt) / 100) / 10;
 }
 
 async function runStage(
@@ -53,11 +57,11 @@ async function runStage(
     }
 
     const finalOutput = output.trim();
-    emit({ stage, status: "complete", prompt: "", output: finalOutput, durationMs: Date.now() - startedAt });
+    emit({ stage, status: "complete", prompt: "", output: finalOutput, durationSeconds: elapsedSeconds(startedAt) });
     return finalOutput;
   } catch (error) {
     const message = error instanceof Error ? error.message : "The agent failed unexpectedly.";
-    emit({ stage, status: "failed", prompt: "", output, error: message, durationMs: Date.now() - startedAt });
+    emit({ stage, status: "failed", prompt: "", output, error: message, durationSeconds: elapsedSeconds(startedAt) });
     throw error;
   }
 }
