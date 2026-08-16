@@ -1,29 +1,33 @@
 # Agents Orchestrator
 
-A chat application that demonstrates multi-agent orchestration: a lead agent decomposes a requirement, delegates focused work, validates results, and synthesizes the answer.
+A Next.js chat foundation connected to a local 9Router OpenAI-compatible endpoint. The multi-agent orchestration flow can be added on top of the existing server-side chat route.
 
-The supplied marketing-team structure is the demonstration flow, not the product boundary:
+## Run locally
 
-1. A lead agent clarifies the request, creates a master brief, and delegates work.
-2. Marketing, communication, and design agents work from focused context slices.
-3. A governance agent validates claims and policy boundaries.
-4. The lead agent synthesizes an executive summary for human approval.
+1. Start 9Router at `http://localhost:20128/v1`.
+2. Copy `.env.example` to `.env.local` and set `NINE_ROUTER_API_KEY`.
+3. Install and start the app:
 
-## Status
+```bash
+npm install
+npm run dev
+```
 
-Single-user CEO demo. The UI is a free-form chat that automatically runs the full workflow and exposes the plan, prompts, intermediate outputs, validation, and final synthesis.
+Open [http://localhost:3000](http://localhost:3000).
 
-## Model runtime
+The browser talks to `POST /api/chat`; the 9Router URL, model, and API key stay server-side. The current model defaults to `oc/deepseek-v4-flash-free`.
 
-The demo will call a local 9Router instance through its OpenAI-compatible endpoint. Before the live implementation can run, start 9Router and provide the API key it issues. The local endpoint and credentials must stay server-side.
+## Checks
 
-## Documentation
+```bash
+npm run lint
+npm run build
+```
 
-- [Product brief](docs/product-brief.md)
-- [MVP milestones](docs/mvp-milestones.md)
-- [System specification](docs/system-spec.md)
-- [Open questions](docs/open-questions.md)
+## Project structure
 
-## Next step
-
-Answer the questions in `docs/open-questions.md`; the answers will define the first usable chat flow and the smallest appropriate technical stack.
+- `src/app/page.tsx` — chat entry point
+- `src/components/chat.tsx` — streaming chat UI
+- `src/app/api/chat/route.ts` — server-only 9Router connection
+- `src/components/ui/button.tsx` — shadcn/ui Button
+- `docs/` — orchestration product and MVP specifications
