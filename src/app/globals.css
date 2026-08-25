@@ -137,13 +137,3 @@ body {
     @apply font-sans;
   }
 }
-
-.agent-node {
-  border-color: rgb(71 85 105 / 0.8);
-  background: linear-gradient(145deg, rgb(30 41 59 / 0.96), rgb(15 23 42 / 0.96));
-  box-shadow: 0 12px 28px rgb(2 6 23 / 0.28), inset 0 1px rgb(255 255 255 / 0.08);
-}
-
-.agent-node-selected {
-  border-color: rgb(56 189 248 / 0.9);
-}

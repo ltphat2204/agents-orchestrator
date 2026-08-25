@@ -15,7 +15,7 @@ function encodeEvent(event: OrchestrationEvent) {
 }
 
 const runAgent: AgentRunner = async ({ prompt, systemPrompt, onDelta }) => {
-  const result = streamText({ model, system: systemPrompt, prompt, abortSignal: AbortSignal.timeout(30_000) });
+  const result = streamText({ model, system: systemPrompt, prompt, abortSignal: AbortSignal.timeout(120_000) });
   let output = "";
   for await (const delta of result.textStream) {
     output += delta;

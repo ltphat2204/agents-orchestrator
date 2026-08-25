@@ -145,26 +145,88 @@ export function isWorkflowCheckpoint(value: unknown): value is WorkflowCheckpoin
 export async function orchestrate({ requirement, runAgent, emit, resume }: { requirement: string; runAgent: AgentRunner; emit: (event: OrchestrationEvent) => void; resume?: { checkpoint: WorkflowCheckpoint; feedback: string } }) {
   const state: WorkflowState = resume ? cloneCheckpoint(resume.checkpoint) : { masterBrief: "", specialistOutputs: { marketing: "", communication: "", design: "" }, governanceOutput: "", attempts: emptyAttempts() };
 
-  async function runStage(stage: StageId, prompt: string, stageSystemPrompt = systemPrompt) {
-    const attempt = state.attempts[stage] + 1;
-    state.attempts[stage] = attempt;
-    const startedAt = Date.now();
-    let output = "";
-    emit({ eventType: "stage", stage, status: "started", attempt, prompt, systemPrompt: stageSystemPrompt });
-    try {
-      output = await runAgent({ stage, prompt, systemPrompt: stageSystemPrompt, onDelta: (delta) => { output += delta; emit({ eventType: "stage", stage, status: "streaming", attempt, prompt: "", output }); } });
-      const finalOutput = output.trim();
-      if (!finalOutput) {
-        throw new Error("The agent received an empty or failed response from the model provider.");
+  async function runStage(
+    stage: StageId,
+    prompt: string,
+    stageSystemPrompt = systemPrompt,
+    maxRetries = 2
+  ): Promise<{ output: string; ok: boolean; attempt: number }> {
+    let lastError = "Unknown error";
+
+    for (let retryIndex = 0; retryIndex <= maxRetries; retryIndex += 1) {
+      const attempt = state.attempts[stage] + 1;
+      state.attempts[stage] = attempt;
+      const startedAt = Date.now();
+      let output = "";
+
+      emit({
+        eventType: "stage",
+        stage,
+        status: "started",
+        attempt,
+        prompt,
+        systemPrompt: stageSystemPrompt,
+      });
+
+      try {
+        output = await runAgent({
+          stage,
+          prompt,
+          systemPrompt: stageSystemPrompt,
+          onDelta: (delta) => {
+            output += delta;
+            emit({ eventType: "stage", stage, status: "streaming", attempt, prompt: "", output });
+          },
+        });
+
+        const finalOutput = output.trim();
+        if (!finalOutput) {
+          throw new Error("The agent received an empty or failed response from the model provider.");
+        }
+
+        const governanceDecision = stage === "governance" ? parseGovernanceDecision(finalOutput) : undefined;
+        emit({
+          eventType: "stage",
+          stage,
+          status: "complete",
+          attempt,
+          prompt: "",
+          output: finalOutput,
+          durationSeconds: elapsedSeconds(startedAt),
+          governanceDecision,
+        });
+
+        return { output: finalOutput, ok: true, attempt };
+      } catch (error) {
+        lastError = error instanceof Error ? error.message : "The agent failed unexpectedly.";
+
+        emit({
+          eventType: "stage",
+          stage,
+          status: "failed",
+          attempt,
+          prompt: "",
+          output: "",
+          error: retryIndex < maxRetries ? `${lastError} (retrying attempt ${retryIndex + 2}/${maxRetries + 1}...)` : lastError,
+          durationSeconds: elapsedSeconds(startedAt),
+        });
+
+        if (retryIndex < maxRetries) {
+          emit({
+            eventType: "handoff",
+            from: "lead",
+            to: stage,
+            kind: "revision",
+            attempt: attempt + 1,
+            message: `Attempt ${attempt} encountered an issue (${lastError}). Retrying automatically (attempt ${retryIndex + 2}/${maxRetries + 1})...`,
+          });
+          const delayMs = Math.min(1000 * Math.pow(2, retryIndex), 4000);
+          await new Promise((resolve) => setTimeout(resolve, delayMs));
+        }
       }
-      const governanceDecision = stage === "governance" ? parseGovernanceDecision(finalOutput) : undefined;
-      emit({ eventType: "stage", stage, status: "complete", attempt, prompt: "", output: finalOutput, durationSeconds: elapsedSeconds(startedAt), governanceDecision });
-      return { output: finalOutput, ok: true, attempt };
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "The agent failed unexpectedly.";
-      emit({ eventType: "stage", stage, status: "failed", attempt, prompt: "", output: "", error: message, durationSeconds: elapsedSeconds(startedAt) });
-      return { output: `UNAVAILABLE: ${message}`, ok: false, attempt };
     }
+
+    return { output: `UNAVAILABLE: ${lastError}`, ok: false, attempt: state.attempts[stage] };
   }
 
   async function askForHumanInput(reason: string, suggestedQuestions: string[]) {
@@ -174,11 +236,35 @@ export async function orchestrate({ requirement, runAgent, emit, resume }: { req
   }
 
   async function runSpecialists(targets: SpecialistId[], revisionNotes?: Partial<Record<SpecialistId, string>>) {
-    for (const stage of targets) emit({ eventType: "handoff", from: "lead", to: stage, kind: revisionNotes ? "revision" : "assignment", attempt: state.attempts[stage] + 1, message: revisionNotes?.[stage] ?? "Lead assigned this specialist's bounded deliverable." });
-    const results = await Promise.all(targets.map(async (stage) => ({ stage, result: await runStage(stage, specialistPrompt(stage, state.masterBrief, revisionNotes?.[stage])) })));
+    for (const stage of targets) {
+      emit({
+        eventType: "handoff",
+        from: "lead",
+        to: stage,
+        kind: revisionNotes ? "revision" : "assignment",
+        attempt: state.attempts[stage] + 1,
+        message: revisionNotes?.[stage] ?? "Lead assigned this specialist's bounded deliverable.",
+      });
+    }
+
+    const results: Array<{ stage: SpecialistId; result: { output: string; ok: boolean; attempt: number } }> = [];
+    for (const stage of targets) {
+      const result = await runStage(stage, specialistPrompt(stage, state.masterBrief, revisionNotes?.[stage]));
+      results.push({ stage, result });
+    }
+
     for (const { stage, result } of results) {
       state.specialistOutputs[stage] = result.output;
-      emit({ eventType: "handoff", from: stage, to: "lead", kind: "result", attempt: result.attempt, message: result.ok ? "Specialist deliverable returned to Lead." : "Specialist failed; Lead forwarded the failure to Governance." });
+      emit({
+        eventType: "handoff",
+        from: stage,
+        to: "lead",
+        kind: "result",
+        attempt: result.attempt,
+        message: result.ok
+          ? "Specialist deliverable returned to Lead."
+          : `Specialist failed after ${result.attempt} attempts; Lead forwarded failure to Governance.`,
+      });
     }
   }
 
